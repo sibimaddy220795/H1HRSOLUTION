@@ -1153,6 +1153,18 @@ function ensureSchema(db) {
       required INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS data_entry_rows (
+      id TEXT PRIMARY KEY,
+      client_id TEXT NOT NULL,
+      form_id TEXT,
+      created_by_id TEXT NOT NULL,
+      created_by_name TEXT NOT NULL,
+      created_by_role TEXT NOT NULL,
+      entry_data TEXT NOT NULL,
+      photo_url TEXT,
+      period_date TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS custom_forms (
       id TEXT PRIMARY KEY,
       client_id TEXT NOT NULL,
@@ -3720,18 +3732,29 @@ function setTaskApproval(user, id, body) {
 }
 
 function listGoals(user) {
-  let sql = `SELECT g.*, e.full_name FROM goals g JOIN employees e ON e.id = g.employee_id`;
+  let sql = `SELECT g.*, e.full_name, c.company_name FROM goals g JOIN employees e ON e.id = g.employee_id JOIN clients c ON c.id = g.client_id`;
   const params = [];
   if (user.role === 'employee') { sql += ' WHERE g.employee_id = ?'; params.push(user.employeeId); }
   else if (user.role === 'client') { sql += ' WHERE g.client_id = ?'; params.push(user.clientId); }
   else assertCompanyDesk(user);
   sql += ' ORDER BY g.period DESC, e.full_name';
-  return database.prepare(sql).all(...params).map((row) => ({
-    id: row.id, clientId: row.client_id, employeeId: row.employee_id, employeeName: row.full_name,
-    title: row.title, kpi: row.kpi, target: row.target, achieved: row.achieved, period: row.period,
-    status: row.status, approvalStatus: row.approval_status, createdAt: row.created_at,
-    attainment: row.target ? Math.round((row.achieved / row.target) * 100) : 0
-  }));
+  return database.prepare(sql).all(...params).map((row) => {
+    const attainment = row.target ? Math.round((row.achieved / row.target) * 100) : 0;
+    const growth = row.achieved > row.target ? Math.round((row.achieved - row.target) * 100) / 100 : 0;
+    const deficit = row.target > row.achieved ? Math.round((row.target - row.achieved) * 100) / 100 : 0;
+    const trackStatus = attainment >= 95 ? 'On Track' : attainment >= 70 ? 'At Risk' : 'Off Track';
+    return {
+      id: row.id, clientId: row.client_id, employeeId: row.employee_id,
+      employeeName: row.full_name, companyName: row.company_name || '',
+      title: row.title, kpi: row.kpi, target: row.target, achieved: row.achieved,
+      period: row.period, status: row.status, approvalStatus: row.approval_status,
+      createdAt: row.created_at, attainment, growth, deficit, trackStatus,
+      weightage: Number(row.weightage) || 100,
+      customValue: Number(row.custom_value) || 0,
+      managerFeedback: row.manager_feedback || '',
+      category: row.category || 'Performance'
+    };
+  });
 }
 function saveGoal(user, body) {
   assertCompanyDesk(user);
@@ -3943,6 +3966,19 @@ function search(user, q) {
 
 function exportRows(user, entity) {
   if (user.role === 'employee') fail(403, 'Bulk sheets are issued to the company and control desks');
+  if (entity === 'data-entry') {
+    return listDataEntries(user).map((e, idx) => {
+      const flat = {
+        '#': idx + 1,
+        'Date': e.periodDate,
+        'Company': e.companyName,
+        'Entered By': `${e.createdByName} (${e.createdByRole})`
+      };
+      Object.keys(e.data).forEach(k => { flat[k] = e.data[k]; });
+      if (e.photoUrl) flat['Photo URL'] = e.photoUrl;
+      return flat;
+    });
+  }
   if (entity === 'clients') {
     return listClients(user).map((client) => ({
       applicationNumber: client.applicationNumber, company: client.companyName, businessType: client.businessType,
@@ -5620,6 +5656,225 @@ function requestIncentive(user, body) {
   return listAwards(user, period);
 }
 
+
+function listDataEntries(user, query = {}) {
+  let clientId = '';
+  if (user.role === 'client') clientId = user.clientId;
+  else if (user.role === 'employee') {
+    const emp = database.prepare('SELECT client_id FROM employees WHERE id = ?').get(user.employeeId);
+    clientId = emp ? emp.client_id : '';
+  } else if (query.clientId) {
+    clientId = clip(query.clientId, 40);
+  }
+  let sql = `SELECT d.*, c.company_name FROM data_entry_rows d
+    LEFT JOIN clients c ON c.id = d.client_id`;
+  const params = [];
+  const where = [];
+  if (clientId) {
+    where.push('d.client_id = ?');
+    params.push(clientId);
+  }
+  if (query.from) {
+    let fromIso = query.from;
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(fromIso)) {
+      const [d, m, y] = fromIso.split('/');
+      fromIso = `${y}-${m}-${d}`;
+    }
+    where.push('d.period_date >= ?');
+    params.push(fromIso);
+  }
+  if (query.to) {
+    let toIso = query.to;
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(toIso)) {
+      const [d, m, y] = toIso.split('/');
+      toIso = `${y}-${m}-${d}`;
+    }
+    where.push('d.period_date <= ?');
+    params.push(toIso);
+  }
+  if (where.length) sql += ' WHERE ' + where.join(' AND ');
+  sql += ' ORDER BY d.created_at DESC';
+  const rows = database.prepare(sql).all(...params);
+  return rows.map((r) => ({
+    id: r.id,
+    clientId: r.client_id,
+    companyName: r.company_name || 'All Clients',
+    createdById: r.created_by_id,
+    createdByName: r.created_by_name,
+    createdByRole: r.created_by_role,
+    data: parse(r.entry_data, {}),
+    photoUrl: r.photo_url || '',
+    periodDate: r.period_date,
+    createdAt: r.created_at
+  }));
+}
+
+function saveDataEntry(user, body) {
+  let clientId = user.role === 'client' ? user.clientId : (body.clientId || '');
+  if (!clientId && user.role === 'employee') {
+    const emp = database.prepare('SELECT client_id FROM employees WHERE id = ?').get(user.employeeId);
+    clientId = emp ? emp.client_id : '';
+  }
+  if (!clientId && user.role === 'admin') {
+    const firstClient = database.prepare('SELECT id FROM clients LIMIT 1').get();
+    clientId = firstClient ? firstClient.id : 'cli_nexus';
+  }
+  if (!clientId) fail(400, 'Company reference is required for data entry');
+
+  const rawData = body.data || body;
+  const entryData = typeof rawData === 'string' ? parse(rawData, {}) : { ...rawData };
+  delete entryData.clientId;
+  delete entryData.photoUrl;
+  delete entryData.periodDate;
+  delete entryData.formId;
+
+  // Duplicate entry prevention
+  const existingRows = database.prepare('SELECT * FROM data_entry_rows WHERE client_id = ?').all(clientId);
+  
+  // Check unique fields
+  const uniqueFields = database.prepare('SELECT field_key, label FROM custom_fields WHERE client_id = ? AND is_unique = 1').all(clientId);
+  const checkKeys = uniqueFields.map(f => ({ key: f.field_key, label: f.label }));
+  
+  if (!checkKeys.length) {
+    ['emp_code', 'employee_code', 'id', 'email', 'phone', 'mobile'].forEach(k => {
+      if (entryData[k]) checkKeys.push({ key: k, label: k.replace(/_/g, ' ').toUpperCase() });
+    });
+  }
+
+  for (const row of existingRows) {
+    const rowData = parse(row.entry_data, {});
+    for (const check of checkKeys) {
+      const val = entryData[check.key];
+      const existingVal = rowData[check.key];
+      if (val && existingVal && String(val).trim().toLowerCase() === String(existingVal).trim().toLowerCase()) {
+        fail(400, `Duplicate entry prevented: An entry with ${check.label} "${val}" already exists!`);
+      }
+    }
+    const keys = Object.keys(entryData);
+    if (keys.length > 0 && keys.every(k => String(entryData[k] || '').trim() === String(rowData[k] || '').trim())) {
+      fail(400, 'Duplicate entry prevented: An identical record already exists in the system!');
+    }
+  }
+
+  const id = crypto.randomUUID();
+  const periodDate = body.periodDate || kolkataStamp().date;
+  const photoUrl = clip(body.photoUrl || '', 255);
+  const createdAt = new Date().toISOString();
+
+  database.prepare(`INSERT INTO data_entry_rows (
+    id, client_id, form_id, created_by_id, created_by_name, created_by_role, entry_data, photo_url, period_date, created_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    id, clientId, clip(body.formId, 40), user.id || 'usr_unknown', user.name || 'User', user.role || 'employee',
+    JSON.stringify(entryData), photoUrl, periodDate, createdAt
+  );
+
+  return {
+    id, clientId, createdById: user.id, createdByName: user.name, createdByRole: user.role,
+    data: entryData, photoUrl, periodDate, createdAt
+  };
+}
+
+function deleteDataEntry(user, id) {
+  const row = database.prepare('SELECT * FROM data_entry_rows WHERE id = ?').get(id);
+  if (!row) fail(404, 'Record not found');
+  if (user.role === 'client' && row.client_id !== user.clientId) fail(403, 'Permission denied');
+  database.prepare('DELETE FROM data_entry_rows WHERE id = ?').run(id);
+  return { success: true, id };
+}
+
+function generateTaskFromDataEntry(user, body) {
+  let clientId = user.role === 'client' ? user.clientId : (body.clientId || '');
+  if (!clientId && user.role === 'employee') {
+    const emp = database.prepare('SELECT client_id FROM employees WHERE id = ?').get(user.employeeId);
+    clientId = emp ? emp.client_id : '';
+  }
+  const client = clientId ? mustClient(clientId) : null;
+  const clientName = client ? client.companyName : (user.companyName || 'Client');
+
+  const fromDate = body.fromDate || '01/01/2026';
+  const toDate = body.toDate || '31/12/2026';
+
+  let fromIso = fromDate;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(fromIso)) {
+    const [d, m, y] = fromIso.split('/');
+    fromIso = `${y}-${m}-${d}`;
+  }
+  let toIso = toDate;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(toIso)) {
+    const [d, m, y] = toIso.split('/');
+    toIso = `${y}-${m}-${d}`;
+  }
+
+  let sql = 'SELECT * FROM data_entry_rows WHERE period_date >= ? AND period_date <= ?';
+  const params = [fromIso, toIso];
+  if (clientId) {
+    sql += ' AND client_id = ?';
+    params.push(clientId);
+  }
+  const records = database.prepare(sql).all(...params);
+  const count = records.length;
+
+  const activityNumber = nextNumber('ACT');
+  const taskId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const today = kolkataStamp().date;
+
+  database.prepare(`INSERT INTO activities (
+    id, application_number, type, client_id, title, description, payload, stage, result, active, raised_by, raised_by_name, raised_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    crypto.randomUUID(),
+    activityNumber,
+    'Data Entry',
+    clientId || null,
+    `Data Entry Submission: ${clientName} (${fromDate} to ${toDate})`,
+    `${count} records generated for period ${fromDate} to ${toDate} by ${user.name} (${user.role}). Ready for Admin verification and export.`,
+    JSON.stringify({
+      fromDate,
+      toDate,
+      fromIso,
+      toIso,
+      recordCount: count,
+      clientName,
+      submittedBy: user.name,
+      submittedRole: user.role,
+      summary: records.slice(0, 10).map(r => parse(r.entry_data, {}))
+    }),
+    'Submitted',
+    null,
+    1,
+    user.id,
+    user.name,
+    now,
+    now
+  );
+
+  database.prepare(`INSERT INTO tasks (
+    id, title, description, assignee, client_id, due_date, performance_score, photo_url, status, created_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    taskId,
+    `Verify Data Entry: ${clientName} (${fromDate} to ${toDate})`,
+    `${count} data entries submitted by ${user.name}. Date range: ${fromDate} to ${toDate}. Verify data in Data Entry panel and export XLSX/CSV.`,
+    'Admin',
+    clientId || null,
+    today,
+    100,
+    '',
+    'Open',
+    now
+  );
+
+  notify('admin', `Data Entry Task · ${clientName}`, `${count} records generated for ${fromDate} to ${toDate} by ${user.name}`);
+
+  return {
+    success: true,
+    activityNumber,
+    taskId,
+    recordCount: count,
+    period: `${fromDate} to ${toDate}`,
+    message: `Generated successfully: ${count} records forwarded to Admin desk as an Activity & Task.`
+  };
+}
+
 function listCustomFields(user) {
   let sql = `SELECT f.*, c.company_name FROM custom_fields f JOIN clients c ON c.id = f.client_id`;
   const params = [];
@@ -5641,16 +5896,18 @@ function saveCustomField(user, body) {
   if (user.role === 'client') assertClient(user, client.id);
   const key = String(body.key || '').trim().toLowerCase();
   const label = clip(body.label, 80);
-  const type = ['text', 'number', 'date', 'select'].includes(body.type) ? body.type : '';
+  const type = ['text', 'number', 'date', 'select', 'email', 'phone', 'photo', 'textarea'].includes(body.type) ? body.type : '';
   if (!/^[a-z][a-z0-9_]{0,30}$/.test(key) || !label || !type) fail(400, 'Use a short field key, a label, and a type');
   const options = type === 'select' ? String(body.options || '').split(',').map((item) => item.trim()).filter(Boolean).slice(0, 12) : [];
   if (type === 'select' && !options.length) fail(400, 'A select field needs options');
-  const required = body.required === 'yes' || body.required === true || body.required === '1' ? 1 : 0;
+  const required = body.required === 'yes' || body.required === true || body.required === '1' || body.required === 1 ? 1 : 0;
+  const isUnique = body.isUnique === 'yes' || body.isUnique === true || body.isUnique === '1' || body.isUnique === 1 ? 1 : 0;
   const existing = database.prepare('SELECT id FROM custom_fields WHERE client_id = ? AND field_key = ?').get(client.id, key);
-  if (existing) patchRow('custom_fields', existing.id, { label, field_type: type, options: JSON.stringify(options), required });
-  else {
-    database.prepare(`INSERT INTO custom_fields (id, client_id, field_key, label, field_type, options, required, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), client.id, key, label, type, JSON.stringify(options), required, new Date().toISOString());
+  if (existing) {
+    patchRow('custom_fields', existing.id, { label, field_type: type, options: JSON.stringify(options), required, is_unique: isUnique });
+  } else {
+    database.prepare(`INSERT INTO custom_fields (id, client_id, field_key, label, field_type, options, required, is_unique, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), client.id, key, label, type, JSON.stringify(options), required, isUnique, new Date().toISOString());
   }
   notify(`client:${client.id}`, `Custom field · ${label}`, `{{custom.${key}}} can be used on a letter.`);
   return listCustomFields(user);
@@ -6034,6 +6291,7 @@ function acceptUpload(user, file) {
 }
 
 module.exports = {
+  listDataEntries, saveDataEntry, deleteDataEntry, generateTaskFromDataEntry,
   userFromToken, login, logout, bootstrap, reference, publicPlans, publicStory, publicDemo, publicNewsletter, publicApplication, dashboard, createDepartment, assignEmployeeDepartment, registerClient, createClientAdmin, saveClientCase, verifyClientDocument, addClientDocument, advanceClient, listClientRequests, createClientRequest, setClientRequest,
   listClients, getClient, setClientStatus, grantClientAccess, grantHrAdminAccess, confirmHrAdminAccess, addBranch, setScorecard, setBudgets, setAdSlots, updateClientProfile,
   listEmployees, getEmployee, createEmployee, updateEmployee, setPayroll, addWarning, setEmployeeLogin,

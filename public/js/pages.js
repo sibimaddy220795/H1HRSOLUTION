@@ -324,13 +324,16 @@ const Pages = {
     if (!res) return;
     const rows = res.data.map((client) => `<tr>
       <td><a href="#/client/${UI.esc(client.id)}"><strong>${UI.esc(client.companyName)}</strong></a><br><span class="muted">${UI.esc(client.applicationNumber)}</span></td>
-      <td>${UI.esc(client.businessType)}</td><td>${UI.badge(client.status)}</td>
+      <td><span class="badge blue">${UI.esc(client.businessType)}</span></td>
+      <td><a href="mailto:${UI.esc(client.officialMail)}" style="color:var(--accent);text-decoration:underline;">${UI.esc(client.officialMail)}</a><br><a href="tel:${UI.esc(String(client.phone).replace(/[^\d+]/g, ''))}" class="muted" style="font-size:12px;">📞 ${UI.esc(client.phone)}</a></td>
+      <td>${UI.badge(client.status)}</td>
       <td>${client.branches.length}</td><td>${client.employeeCount}</td>
-      <td class="num">${UI.inr(client.totalBudget)}</td><td>${UI.esc(client.rating)}</td></tr>`).join('');
+      <td class="num">${UI.inr(client.totalBudget)}</td><td>${UI.esc(client.rating)}</td>
+      <td><a href="tel:${UI.esc(String(client.phone).replace(/[^\d+]/g, ''))}" class="btn small ghost">📞 Priority Call</a></td></tr>`).join('');
     const root = mount(`${head('Clients', 'Register a company here, or review a self-registration before verification and activation.', `
       ${S1.user.role === 'admin' ? '<button class="btn primary" type="button" data-act="register">Register company</button>' : ''}
       <button class="btn" type="button" data-act="xlsx">Excel</button><button class="btn ghost" type="button" data-act="csv">CSV</button>`)}
-      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Business</th><th>Status</th><th>Branches</th><th>Staff</th><th class="num">Budget</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Business Type</th><th>Official Mail</th><th>Status</th><th>Branches</th><th>Staff</th><th class="num">Budget</th><th>Score</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`);
     UI.bind(root, {
       register: () => UI.openModal({
         title: 'Register a company',
@@ -665,7 +668,7 @@ const Pages = {
         <p class="muted">${UI.esc(person.roleTitle)} · ${UI.esc(person.department)} · ${UI.esc(person.levelName)}</p>
       </div></div><div class="page-actions">${UI.badge(person.status)} ${UI.badge(person.bgvStatus)} ${person.hasLogin ? UI.badge('Login on') : UI.badge('No login')}</div></div>
       <div class="grid-3">
-        <article class="card"><h3>Master data</h3><p>${UI.esc(person.companyName)}<br>${UI.esc(person.branchName)}, ${UI.esc(person.branchCity)}</p><p class="muted">${UI.esc(person.shiftName)} ${UI.esc(person.shiftStart)}–${UI.esc(person.shiftEnd)}<br>Reports to ${UI.esc(person.reportingManager || '—')}</p><p>Hiring ${UI.esc(person.hiringSource)}${person.sourceCompany ? ` · ${UI.esc(person.sourceCompany)}` : ''}</p>${canEdit ? '<button class="btn small" type="button" data-act="master">Edit master data</button>' : ''}</article>
+        <article class="card"><h3>Master data</h3><p>${UI.esc(person.companyName)}<br>${UI.esc(person.branchName)}, ${UI.esc(person.branchCity)}</p><p class="muted">${UI.esc(person.shiftName)} ${UI.esc(person.shiftStart)}–${UI.esc(person.shiftEnd)}<br>Reports to ${UI.esc(person.reportingManager || '—')}</p><p><strong>Assigned Company:</strong> ${UI.esc(person.sourceCompany || 'Direct')}<br><strong>Reputed Company:</strong> ${UI.esc(person.reputedCompany || person.companyName)}<br><span class="muted">Hiring Source: ${UI.esc(person.hiringSource)}</span></p>${canEdit ? '<button class="btn small" type="button" data-act="master">Edit master data</button>' : ''}</article>
         <article class="card"><h3>Profile</h3><p>${UI.esc(person.email)}<br>${UI.esc(person.phone || 'No phone')}</p><p class="muted">Emergency ${UI.esc(person.emergencyName || '—')} · ${UI.esc(person.emergencyPhone || '—')}</p><p>Joined ${UI.esc(person.joinedOn)}</p></article>
         <article class="card"><h3>Statutory</h3><p>UAN ${UI.esc(person.statutory.pfUan || '—')}<br>ESIC ${UI.esc(person.statutory.esicNumber || '—')}<br>PAN ${UI.esc(person.statutory.panNumber || '—')}<br>Blood ${UI.esc(person.statutory.bloodGroup || '—')}</p><p><strong>${UI.inr(person.pay.net)}</strong> net</p></article>
       </div>
@@ -1369,8 +1372,9 @@ const Pages = {
             <th>Out Time</th>
             <th>Mode</th>
             <th>Status</th>
-            <th class="num">OT Hours</th>
-            <th>Notes / Penalty</th>
+            <th class="num">Penalty (₹)</th>
+            <th>Penalty Remarks</th>
+            <th class="num">OT Amount (₹)</th>
             <th>Action</th>
           </tr></thead><tbody>
           ${rows.map((row) => `<tr>
@@ -1382,9 +1386,10 @@ const Pages = {
             <td>${row.outTime ? `<strong>${UI.clock(row.outTime)}</strong>` : '<span class="muted">—</span>'}</td>
             <td><span class="att-mode-icon ${(row.mode || '').toLowerCase()}">${UI.esc(row.mode)}</span></td>
             <td><span class="att-emp-pill ${(row.status || '').toLowerCase().replace(/ /g, '-')}">${UI.esc(row.status)}</span></td>
-            <td class="num">${row.otHours || '—'}</td>
-            <td style="font-size:12px;">${UI.esc(row.penaltyRemarks || row.locationNote || '—')}</td>
-            <td><button class="btn small" type="button" data-act="edit" data-id="${UI.esc(row.id)}" data-penalty="${row.penalty}" data-ot="${row.otAmount}" data-lop="${row.lopDays}" data-notes="${UI.esc(row.penaltyRemarks)}">Adjust</button></td>
+            <td class="num">${row.penalty > 0 ? `<span class="badge red" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;font-weight:700;">₹${row.penalty}</span>` : '<span class="muted">₹0</span>'}</td>
+            <td style="font-size:12px;">${row.penaltyRemarks ? `<span style="color:#dc2626;font-weight:600;">⚠️ ${UI.esc(row.penaltyRemarks)}</span>` : `<span class="muted">${UI.esc(row.locationNote || '—')}</span>`}</td>
+            <td class="num">${(row.otAmount > 0 || row.otHours > 0) ? `<strong>₹${row.otAmount || 0}</strong><br><span class="muted" style="font-size:11px;">(${row.otHours || 0}h OT)</span>` : '<span class="muted">—</span>'}</td>
+            <td><button class="btn small" type="button" data-act="edit" data-id="${UI.esc(row.id)}" data-penalty="${row.penalty}" data-ot="${row.otAmount}" data-othours="${row.otHours || 0}" data-status="${UI.esc(row.status)}" data-lop="${row.lopDays}" data-notes="${UI.esc(row.penaltyRemarks)}">Adjust</button></td>
           </tr>`).join('') || '<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--muted)">No attendance records found for this filter.</td></tr>'}
           </tbody></table></div>
         </div>`;
@@ -2465,37 +2470,625 @@ const Pages = {
   },
 
   async leads() {
-    const res = await load('/api/leads');
+    const [res, people] = await Promise.all([load('/api/leads'), load('/api/employees')]);
     if (!res) return;
-    const rows = res.data.map((lead) => `<tr><td><strong>${UI.esc(lead.companyName)}</strong><br><span class="muted">${UI.esc(lead.businessType)}</span></td>
-      <td>${UI.esc(lead.contactName)}<br><a href="tel:${UI.esc(String(lead.phone).replace(/[^\d+]/g, ''))}">${UI.esc(lead.phone)}</a></td>
-      <td>${UI.badge(lead.priority)} ${UI.badge(lead.status)}</td><td>${UI.esc(lead.assignedTo)}</td><td>${UI.esc(lead.notes)}</td>
-      <td><button class="btn small" type="button" data-act="done" data-id="${lead.id}">Update</button></td></tr>`).join('');
-    const root = mount(`${head('Leads and priority calls', 'Assign a lead to an administrator and call the contact from the row.', '<button class="btn primary" type="button" data-act="add">Add lead</button>')}
-      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Contact</th><th>Priority</th><th>Assigned</th><th>Notes</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    const leads = res.data;
+    const adminStaff = people && people.data ? people.data : [];
+    const staffOptions = adminStaff.map((p) => ({ value: p.fullName, label: `${p.fullName} (${p.roleTitle || p.department})` }));
+    if (!staffOptions.some(s => s.value === S1.user.name)) {
+      staffOptions.unshift({ value: S1.user.name, label: `${S1.user.name} (Current User)` });
+    }
+
+    const assigneeFilter = S1.memory.leadAssigneeFilter || '';
+    const filteredLeads = leads.filter((lead) => {
+      if (!assigneeFilter) return true;
+      if (assigneeFilter === '__mine__') return lead.assignedTo === S1.user.name;
+      return lead.assignedTo === assigneeFilter;
+    });
+
+    const rows = filteredLeads.map((lead) => {
+      const isPriority = lead.priority === 'High' || lead.priority === 'Urgent';
+      const cleanPhone = String(lead.phone || '').replace(/[^\d+]/g, '');
+      return `<tr class="${isPriority ? 'lead-row-priority' : ''}">
+        <td>
+          <strong>${UI.esc(lead.companyName)}</strong>
+          ${isPriority ? '<span class="lead-priority-badge" style="display:inline-block;margin-left:6px;background:#fef2f2;color:#b91c1c;border:1px solid #f87171;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;">🔥 Priority Call</span>' : ''}
+          <br><span class="muted">${UI.esc(lead.businessType || 'General')}</span>
+        </td>
+        <td>
+          <strong>${UI.esc(lead.contactName)}</strong><br>
+          ${cleanPhone ? `<a href="tel:${UI.esc(cleanPhone)}" class="lead-tel-link" style="color:var(--accent);font-weight:600;text-decoration:none;">📞 ${UI.esc(lead.phone)}</a>` : '<span class="muted">No phone</span>'}
+          ${lead.email ? `<br><a href="mailto:${UI.esc(lead.email)}" class="muted" style="font-size:12px;">✉ ${UI.esc(lead.email)}</a>` : ''}
+        </td>
+        <td>${UI.badge(lead.priority)} ${UI.badge(lead.status)}</td>
+        <td><strong>${UI.esc(lead.assignedTo || 'Unassigned')}</strong></td>
+        <td>
+          <div style="font-size:12.5px;">${UI.esc(lead.notes || '—')}</div>
+          ${lead.nextCallAt ? `<div class="muted" style="font-size:11px;margin-top:3px;">📅 Next call: <strong>${UI.esc(lead.nextCallAt)}</strong></div>` : ''}
+        </td>
+        <td>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${cleanPhone ? `<button class="btn small ${isPriority ? 'primary' : ''}" type="button" data-act="priority-call" data-id="${lead.id}" data-phone="${cleanPhone}" data-company="${UI.esc(lead.companyName)}" data-name="${UI.esc(lead.contactName)}" data-priority="${UI.esc(lead.priority)}">📞 Priority Call</button>` : ''}
+            <button class="btn small" type="button" data-act="done" data-id="${lead.id}">Update</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const assigneeSelectHtml = `
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
+        <label style="font-size:13px;font-weight:600;color:var(--text);">Filter by Assignee:</label>
+        <select id="lead-assignee-select" style="padding:7px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:white;">
+          <option value="">All Assignees (${leads.length} leads)</option>
+          <option value="__mine__" ${assigneeFilter === '__mine__' ? 'selected' : ''}>Assigned to Me (${leads.filter(l => l.assignedTo === S1.user.name).length})</option>
+          ${staffOptions.map(s => `<option value="${UI.esc(s.value)}" ${assigneeFilter === s.value ? 'selected' : ''}>${UI.esc(s.label)}</option>`).join('')}
+        </select>
+        <span class="muted" style="font-size:12.5px;">Showing ${filteredLeads.length} leads</span>
+      </div>`;
+
+    const root = mount(`${head('Leads & Priority Calls', 'Assign leads to admin employees and initiate priority direct calls with clients.', '<button class="btn primary" type="button" data-act="add">+ Add Lead</button>')}
+      ${assigneeSelectHtml}
+      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Contact</th><th>Priority</th><th>Assigned Admin</th><th>Notes / Next Call</th><th>Actions</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">No leads found.</td></tr>'}</tbody></table></div>`);
+
+    const sel = root.querySelector('#lead-assignee-select');
+    if (sel) {
+      sel.onchange = () => {
+        S1.memory.leadAssigneeFilter = sel.value;
+        Pages.leads();
+      };
+    }
+
+    const openPriorityCallModal = (leadId, phone, companyName, contactName, currentPriority) => {
+      try { window.location.href = `tel:${phone}`; } catch (_) {}
+      UI.openModal({
+        title: `📞 Priority Call: ${companyName}`,
+        html: `
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;margin-bottom:14px;">
+            <div style="font-weight:700;color:#166534;font-size:14.5px;">Calling ${UI.esc(contactName)} · ${UI.esc(companyName)}</div>
+            <div style="font-size:13px;color:#15803d;margin-top:2px;">Phone: <strong>${UI.esc(phone)}</strong></div>
+            <div style="margin-top:8px;">
+              <a href="tel:${UI.esc(phone)}" class="btn small primary" style="display:inline-block;text-decoration:none;">📱 Dial Phone Directly</a>
+            </div>
+          </div>
+          <div class="fields">
+            ${UI.field('status', 'Call Outcome', 'Contacted', { select: [
+              { value: 'Contacted', label: 'Connected - Discussion ongoing' },
+              { value: 'Call Scheduled', label: 'Call Scheduled / Follow-up' },
+              { value: 'Callback Requested', label: 'Callback Requested' },
+              { value: 'Won', label: 'Won / Deal Closed' },
+              { value: 'Left Voicemail', label: 'Left Voicemail / Not Answered' },
+              { value: 'Not Reachable', label: 'Not Reachable' },
+              { value: 'Not Interested', label: 'Not Interested' }
+            ] })}
+            ${UI.field('priority', 'Priority Level', currentPriority || 'High', { select: [
+              { value: 'High', label: 'High (Priority Call)' },
+              { value: 'Urgent', label: 'Urgent (Immediate Attention)' },
+              { value: 'Normal', label: 'Normal' }
+            ] })}
+            ${UI.field('assignedTo', 'Assigned Admin Employee', S1.user.name, { select: staffOptions })}
+            ${UI.field('nextCallAt', 'Next Follow-up Date', '', { type: 'date' })}
+            ${UI.field('notes', 'Priority Call Notes & Summary', '', { type: 'textarea', placeholder: 'Key discussion points, client requirements, next steps...' })}
+          </div>`,
+        submitLabel: 'Save Call Log',
+        onSubmit: async (data) => {
+          const payload = Object.fromEntries(data.entries());
+          await UI.api(`/api/leads/${leadId}`, { method: 'PUT', body: payload });
+          UI.toast('Priority call logged & lead updated!');
+          S1.go();
+        }
+      });
+    };
+
     UI.bind(root, {
       add: () => UI.openModal({
-        title: 'Lead',
-        html: `<div class="fields">${UI.field('companyName', 'Company', '', { required: true })}${UI.field('contactName', 'Contact', '', { required: true })}${UI.field('phone', 'Phone')}${UI.field('email', 'Email', '', { type: 'email' })}${UI.field('businessType', 'Business type')}${UI.field('priority', 'Priority', 'Normal', { select: [{ value: 'Normal', label: 'Normal' }, { value: 'High', label: 'High' }] })}${UI.field('assignedTo', 'Assign to', S1.user.name)}${UI.field('notes', 'Notes', '', { type: 'textarea' })}</div>`,
-        onSubmit: async (data) => { await UI.api('/api/leads', { method: 'POST', body: Object.fromEntries(data.entries()) }); UI.toast('Lead added'); S1.go(); }
+        title: 'New Lead',
+        html: `<div class="fields">
+          ${UI.field('companyName', 'Company Name', '', { required: true })}
+          ${UI.field('businessType', 'Business Type', 'IT / Services', { select: ['IT / Services', 'Manufacturing', 'Healthcare', 'Finance', 'Logistics', 'Retail', 'Education', 'Other'].map(b => ({ value: b, label: b })) })}
+          ${UI.field('contactName', 'Contact Person', '', { required: true })}
+          ${UI.field('phone', 'Phone Number', '', { required: true })}
+          ${UI.field('email', 'Official Email', '', { type: 'email' })}
+          ${UI.field('priority', 'Priority', 'High', { select: [{ value: 'High', label: 'High (Priority Call)' }, { value: 'Urgent', label: 'Urgent' }, { value: 'Normal', label: 'Normal' }] })}
+          ${UI.field('assignedTo', 'Assign to Admin Staff', S1.user.name, { select: staffOptions })}
+          ${UI.field('nextCallAt', 'Next Call Date', '', { type: 'date' })}
+          ${UI.field('notes', 'Initial Notes', '', { type: 'textarea' })}
+        </div>`,
+        submitLabel: 'Create Lead',
+        onSubmit: async (data) => {
+          await UI.api('/api/leads', { method: 'POST', body: Object.fromEntries(data.entries()) });
+          UI.toast('Lead created & assigned!');
+          S1.go();
+        }
       }),
-      done: (node) => UI.openModal({
-        title: 'Update lead',
-        html: `${UI.field('status', 'Status', 'Contacted')}${UI.field('assignedTo', 'Assigned to', S1.user.name)}${UI.field('priority', 'Priority', 'Normal', { select: [{ value: 'Normal', label: 'Normal' }, { value: 'High', label: 'High' }] })}${UI.field('notes', 'Notes', '', { type: 'textarea' })}`,
-        onSubmit: async (data) => { await UI.api(`/api/leads/${node.dataset.id}`, { method: 'PUT', body: Object.fromEntries(data.entries()) }); UI.toast('Lead updated'); S1.go(); }
-      })
+      'priority-call': (node) => {
+        openPriorityCallModal(node.dataset.id, node.dataset.phone, node.dataset.company, node.dataset.name, node.dataset.priority);
+      },
+      done: (node) => {
+        const lead = leads.find(l => l.id === node.dataset.id) || {};
+        UI.openModal({
+          title: `Update Lead: ${lead.companyName || ''}`,
+          html: `<div class="fields">
+            ${UI.field('status', 'Status', lead.status || 'Contacted', { select: ['New', 'Contacted', 'In discussion', 'Call Scheduled', 'Won', 'Lost'].map(s => ({ value: s, label: s })) })}
+            ${UI.field('assignedTo', 'Assigned Admin Staff', lead.assignedTo || S1.user.name, { select: staffOptions })}
+            ${UI.field('priority', 'Priority', lead.priority || 'Normal', { select: [{ value: 'High', label: 'High (Priority Call)' }, { value: 'Urgent', label: 'Urgent' }, { value: 'Normal', label: 'Normal' }] })}
+            ${UI.field('nextCallAt', 'Next Follow-up', lead.nextCallAt || '', { type: 'date' })}
+            ${UI.field('notes', 'Notes & Updates', lead.notes || '', { type: 'textarea' })}
+          </div>`,
+          submitLabel: 'Save Update',
+          onSubmit: async (data) => {
+            await UI.api(`/api/leads/${node.dataset.id}`, { method: 'PUT', body: Object.fromEntries(data.entries()) });
+            UI.toast('Lead updated!');
+            S1.go();
+          }
+        });
+      }
     });
   },
 
   async tasks() {
     const tab = S1.memory.perfTab || 'tasks';
-    const tabs = ['tasks', 'goals', 'kras', 'reviews', 'analytics', 'requests'].map((item) => `<button class="tab ${tab === item ? 'on' : ''}" type="button" data-tab="${item}">${item}</button>`).join('');
-    const root = mount(`${head('Task and performance', 'Assign work with a deadline and priority, track it, and send goals, KRAs, and appraisals through approval.')}<div class="tabs">${tabs}</div><div id="perf-body"></div>`);
+    const tabItems = [
+      ['tasks', 'Tasks'],
+      ['data-entry', '📋 Data Entry'],
+      ['scorecard', '🎯 Scorecard & Targets'],
+      ['goals', 'KPI Goals'],
+      ['kras', 'KRAs'],
+      ['reviews', 'Appraisals'],
+      ['analytics', 'Analytics'],
+      ['requests', 'Requests']
+    ];
+    const tabs = tabItems.map(([item, label]) => `<button class="tab ${tab === item ? 'on' : ''}" type="button" data-tab="${item}">${label}</button>`).join('');
+    const root = mount(`${head('Task & Performance Management', 'Customized data entry panel, targets & scorecard with growth/deficits chart, assign tasks, and monitor KPIs.')}<div class="tabs">${tabs}</div><div id="perf-body"></div>`);
     root.querySelectorAll('[data-tab]').forEach((button) => { button.onclick = () => { S1.memory.perfTab = button.dataset.tab; Pages.tasks(); }; });
     const body = root.querySelector('#perf-body');
     const people = await load('/api/employees');
     if (!people) return;
     const personOptions = people.data.map((person) => ({ value: person.id, label: `${person.fullName} · ${person.companyName}` }));
+
+    /* ═════════════════════════════════════════════════════════════════
+       1. DATA ENTRY PANEL (Admin customize fields, Client/Emp enter data, no duplicate, period task generation)
+    ═════════════════════════════════════════════════════════════════ */
+    if (tab === 'data-entry') {
+      const [entriesRes, fieldsRes, clientsRes] = await Promise.all([
+        load('/api/data-entry'),
+        load('/api/custom-fields'),
+        load('/api/clients')
+      ]);
+      if (!entriesRes) return;
+      const allEntries = entriesRes.data || [];
+      const fields = fieldsRes && fieldsRes.data.length ? fieldsRes.data : [
+        { key: 'emp_code', label: 'Employee ID / Code', type: 'text', required: true, isUnique: true },
+        { key: 'fullName', label: 'Full Name', type: 'text', required: true, isUnique: false },
+        { key: 'department', label: 'Department', type: 'text', required: true, isUnique: false },
+        { key: 'phone', label: 'Phone', type: 'phone', required: false, isUnique: true },
+        { key: 'email', label: 'Official Mail', type: 'email', required: false, isUnique: true }
+      ];
+
+      const searchVal = (S1.memory.deSearch || '').toLowerCase();
+      const filteredEntries = allEntries.filter(e => {
+        if (!searchVal) return true;
+        const text = (JSON.stringify(e.data) + ' ' + e.createdByName + ' ' + e.companyName + ' ' + e.periodDate).toLowerCase();
+        return text.includes(searchVal);
+      });
+
+      const canCustomize = S1.user.role === 'admin';
+
+      body.innerHTML = `
+        <div class="att-stats-row" style="margin-bottom:14px;">
+          <div class="att-stat-card"><div class="stat-label">Total Records</div><div class="stat-value" style="color:var(--accent);font-size:26px;">${allEntries.length}</div><div class="stat-sub">Across all batches</div></div>
+          <div class="att-stat-card"><div class="stat-label">Active Records</div><div class="stat-value" style="color:#15803d;font-size:26px;">${filteredEntries.length}</div><div class="stat-sub">In current view</div></div>
+          <div class="att-stat-card"><div class="stat-label">Configured Fields</div><div class="stat-value" style="color:#2563eb;font-size:26px;">${fields.length}</div><div class="stat-sub">Dynamic data columns</div></div>
+          <div class="att-stat-card"><div class="stat-label">Last Updated</div><div class="stat-value" style="font-size:16px;color:#475569;margin-top:4px;">${allEntries[0] ? UI.clock(allEntries[0].createdAt.slice(11, 16)) + ' · ' + allEntries[0].periodDate : 'Today'}</div><div class="stat-sub">Recent activity</div></div>
+        </div>
+
+        <!-- Time Period & Generate Task to Admin -->
+        <article class="card" style="margin-bottom:14px;border:1.5px solid var(--accent);background:linear-gradient(to right, #fffdfa, #f8fcf9);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3 style="margin:0;font-size:15.5px;">📅 Generate Task / Send to Admin (Time Period)</h3>
+              <span class="muted" style="font-size:12.5px;">Generate data entries within a time period (DD/MM/YYYY) and submit directly to Admin as an Activity & Task</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span style="font-size:12.5px;font-weight:600;">Period:</span>
+              <input type="text" id="de-from-date" value="01/05/2026" placeholder="DD/MM/YYYY" style="width:115px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;text-align:center;background:white;" />
+              <span class="muted">to</span>
+              <input type="text" id="de-to-date" value="31/05/2026" placeholder="DD/MM/YYYY" style="width:115px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;text-align:center;background:white;" />
+              <button class="btn primary" type="button" data-act="gen-task">🚀 Generate (Send to Admin as Task)</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Actions Bar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;align-items:center;flex:1;min-width:240px;">
+            <input type="text" id="de-search-box" value="${UI.esc(S1.memory.deSearch || '')}" placeholder="🔍 Search entered data by name, ID, phone, etc..." style="flex:1;padding:8px 14px;border:1px solid var(--line);border-radius:10px;font-size:13.5px;background:white;" />
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button class="btn primary" type="button" data-act="add-row">+ Add Data / Row</button>
+            ${canCustomize ? '<button class="btn ghost" type="button" data-act="custom-fields">⚙️ Customize Fields</button>' : ''}
+            <button class="btn" type="button" data-act="download-xlsx">📥 Excel (.xlsx)</button>
+            <button class="btn ghost" type="button" data-act="download-csv">CSV</button>
+            <button class="btn ghost" type="button" data-act="download-json">JSON</button>
+          </div>
+        </div>
+
+        <!-- Entered Data / View Data Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:40px;">#</th>
+                <th>Date</th>
+                <th>Photo</th>
+                ${fields.slice(0, 5).map(f => `<th>${UI.esc(f.label)}${f.isUnique ? ' 🔒' : ''}</th>`).join('')}
+                <th>Entered By</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredEntries.map((row, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><strong>${UI.esc(row.periodDate)}</strong></td>
+                  <td>
+                    ${row.photoUrl ? `<img src="${UI.esc(row.photoUrl)}" alt="Photo" style="width:38px;height:38px;border-radius:6px;object-fit:cover;cursor:pointer;border:1px solid var(--line);" data-act="view-photo" data-url="${UI.esc(row.photoUrl)}" />` : '<span class="muted">—</span>'}
+                  </td>
+                  ${fields.slice(0, 5).map(f => `<td>${UI.esc(row.data[f.key] || row.data[f.label] || '—')}</td>`).join('')}
+                  <td>
+                    <strong>${UI.esc(row.createdByName)}</strong><br>
+                    <span class="muted" style="font-size:11px;">${UI.esc(row.companyName)} · ${UI.esc(row.createdByRole)}</span>
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn small" type="button" data-act="view-row" data-id="${row.id}">👁 View</button>
+                      <button class="btn small danger" type="button" data-act="del-row" data-id="${row.id}">🗑</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('') || '<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--muted)">No data entry records found. Click "+ Add Data / Row" to create the first record.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const sBox = body.querySelector('#de-search-box');
+      if (sBox) {
+        sBox.oninput = () => {
+          S1.memory.deSearch = sBox.value;
+          Pages.tasks();
+        };
+      }
+
+      UI.bind(body, {
+        'gen-task': async () => {
+          const fromDate = body.querySelector('#de-from-date').value || '01/05/2026';
+          const toDate = body.querySelector('#de-to-date').value || '31/05/2026';
+          const res = await UI.api('/api/data-entry/generate-task', {
+            method: 'POST',
+            body: { fromDate, toDate }
+          });
+          UI.toast(res.data.message || 'Task generated for Admin successfully!');
+        },
+        'download-xlsx': () => UI.download('/api/export/data-entry?format=xlsx', 'data-entry-export.xlsx'),
+        'download-csv': () => UI.download('/api/export/data-entry?format=csv', 'data-entry-export.csv'),
+        'download-json': () => UI.download('/api/export/data-entry?format=json', 'data-entry-export.json'),
+        'view-photo': (node) => UI.openModal({
+          title: 'Photo Preview',
+          html: `<div style="text-align:center;padding:10px;"><img src="${UI.esc(node.dataset.url)}" style="max-width:100%;max-height:500px;border-radius:10px;" /></div>`,
+          hideSubmit: true
+        }),
+        'add-row': () => {
+          const formFields = fields.map(f => {
+            const isReq = !!f.required;
+            if (f.type === 'select') {
+              return UI.field(f.key, f.label + (f.isUnique ? ' (Unique)' : ''), '', { select: (f.options || []).map(o => ({ value: o, label: o })), required: isReq });
+            }
+            if (f.type === 'date') {
+              return UI.field(f.key, f.label + (f.isUnique ? ' (Unique)' : ''), '', { type: 'date', required: isReq });
+            }
+            if (f.type === 'number') {
+              return UI.field(f.key, f.label + (f.isUnique ? ' (Unique)' : ''), '', { type: 'number', required: isReq });
+            }
+            if (f.type === 'email') {
+              return UI.field(f.key, f.label + (f.isUnique ? ' (Unique)' : ''), '', { type: 'email', required: isReq });
+            }
+            return UI.field(f.key, f.label + (f.isUnique ? ' (Unique)' : ''), '', { required: isReq });
+          }).join('');
+
+          UI.openModal({
+            title: 'Enter Data Row',
+            html: `
+              <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Fill in the configured fields. Duplicate values in unique fields will be prevented automatically.</div>
+              <div class="fields">
+                ${formFields}
+                <label class="field span-2">
+                  Attach Photo / Image
+                  <input name="photo" type="file" accept="image/*" />
+                </label>
+                <div class="field span-2">
+                  <label>Record Date</label>
+                  <input name="periodDate" type="date" value="${new Date().toISOString().slice(0, 10)}" />
+                </div>
+              </div>
+            `,
+            submitLabel: 'Save Record',
+            onSubmit: async (data, form) => {
+              const bodyPayload = Object.fromEntries(data.entries());
+              const uniqueFieldDefs = fields.filter(f => f.isUnique);
+              for (const uf of uniqueFieldDefs) {
+                const val = (bodyPayload[uf.key] || '').trim().toLowerCase();
+                if (val) {
+                  const dup = allEntries.find(e => (e.data[uf.key] || '').trim().toLowerCase() === val);
+                  if (dup) {
+                    throw new Error(`Duplicate entry detected! An entry with ${uf.label} "${bodyPayload[uf.key]}" already exists in records.`);
+                  }
+                }
+              }
+
+              const photoFile = form.photo && form.photo.files && form.photo.files[0];
+              if (photoFile) {
+                const uploaded = await UI.upload(photoFile);
+                bodyPayload.photoUrl = uploaded.url;
+              }
+              delete bodyPayload.photo;
+
+              await UI.api('/api/data-entry', { method: 'POST', body: bodyPayload });
+              UI.toast('Record added successfully!');
+              Pages.tasks();
+            }
+          });
+        },
+        'custom-fields': () => {
+          UI.openModal({
+            title: 'Customize Data Fields (Admin)',
+            html: `
+              <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Define custom fields for clients and employees. Fields marked "Unique" prevent duplicate entries.</p>
+              <div class="fields">
+                ${UI.field('key', 'Field Key (lowercase, e.g. emp_id, phone)', '', { required: true })}
+                ${UI.field('label', 'Field Label (e.g. Employee ID, Phone Number)', '', { required: true })}
+                ${UI.field('type', 'Field Type', 'text', { select: [
+                  { value: 'text', label: 'Text' },
+                  { value: 'number', label: 'Number' },
+                  { value: 'date', label: 'Date' },
+                  { value: 'email', label: 'Email' },
+                  { value: 'phone', label: 'Phone' },
+                  { value: 'select', label: 'Select Dropdown' },
+                  { value: 'photo', label: 'Photo / File' }
+                ] })}
+                ${UI.field('options', 'Options (comma-separated, for Select)', '')}
+                ${UI.field('isUnique', 'Prevent Duplicates (Unique Value)', 'yes', { select: [{ value: 'yes', label: 'Yes - Enforce Unique (No duplicates)' }, { value: 'no', label: 'No - Allow duplicates' }] })}
+                ${UI.field('required', 'Required Field', 'yes', { select: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] })}
+              </div>
+            `,
+            submitLabel: 'Save Field',
+            onSubmit: async (data) => {
+              const bodyPayload = Object.fromEntries(data.entries());
+              await UI.api('/api/custom-fields', { method: 'POST', body: bodyPayload });
+              UI.toast('Field saved!');
+              Pages.tasks();
+            }
+          });
+        },
+        'view-row': (node) => {
+          const row = allEntries.find(e => e.id === node.dataset.id);
+          if (!row) return;
+          const rowsHtml = Object.entries(row.data).map(([k, v]) => `
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);">
+              <span class="muted" style="text-transform:capitalize;">${UI.esc(k.replace(/_/g, ' '))}:</span>
+              <strong>${UI.esc(String(v || '—'))}</strong>
+            </div>
+          `).join('');
+          UI.openModal({
+            title: `Record Details · ${row.periodDate}`,
+            html: `
+              ${row.photoUrl ? `<div style="text-align:center;margin-bottom:14px;"><img src="${UI.esc(row.photoUrl)}" style="max-height:160px;border-radius:10px;border:1px solid var(--line);" /></div>` : ''}
+              <div style="background:#f8fafc;padding:12px;border-radius:10px;margin-bottom:12px;">
+                <div style="font-size:12.5px;color:var(--muted);">Entered by <strong>${UI.esc(row.createdByName)}</strong> (${UI.esc(row.createdByRole)}) on <strong>${UI.esc(row.periodDate)}</strong></div>
+              </div>
+              <div>${rowsHtml}</div>
+            `,
+            hideSubmit: true
+          });
+        },
+        'del-row': async (node) => {
+          if (!confirm('Are you sure you want to delete this record?')) return;
+          await UI.api(`/api/data-entry/${node.dataset.id}`, { method: 'DELETE' });
+          UI.toast('Record deleted.');
+          Pages.tasks();
+        }
+      });
+      return;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════
+       2. SCORECARD & TARGETS (Growth & Deficits chart, reporting manager feedback, client target add)
+    ═════════════════════════════════════════════════════════════════ */
+    if (tab === 'scorecard') {
+      const [goalsRes, peopleRes] = await Promise.all([load('/api/goals'), load('/api/employees')]);
+      if (!goalsRes) return;
+      const allGoals = goalsRes.data || [];
+      const personList = peopleRes && peopleRes.data ? peopleRes.data : [];
+
+      const periodFilter = S1.memory.scorecardPeriod || '';
+      const periods = Array.from(new Set(allGoals.map(g => g.period).filter(Boolean)));
+      if (!periods.includes('May 2026') && !periods.includes('2026-Q4')) periods.unshift('May 2026');
+
+      const filteredGoals = allGoals.filter(g => !periodFilter || g.period === periodFilter);
+
+      const totalTargetSum = filteredGoals.reduce((acc, g) => acc + (Number(g.target) || 0), 0);
+      const totalAchievedSum = filteredGoals.reduce((acc, g) => acc + (Number(g.achieved) || 0), 0);
+      const totalCustomValueSum = filteredGoals.reduce((acc, g) => acc + (Number(g.customValue) || 0), 0);
+      const onTrackCount = filteredGoals.filter(g => (g.attainment || 0) >= 90).length;
+      const atRiskCount = filteredGoals.filter(g => (g.attainment || 0) >= 70 && (g.attainment || 0) < 90).length;
+      const offTrackCount = filteredGoals.filter(g => (g.attainment || 0) < 70).length;
+
+      const onTrackPct = filteredGoals.length ? Math.round((onTrackCount / filteredGoals.length) * 100) : 0;
+      const atRiskPct = filteredGoals.length ? Math.round((atRiskCount / filteredGoals.length) * 100) : 0;
+      const offTrackPct = filteredGoals.length ? Math.round((offTrackCount / filteredGoals.length) * 100) : 0;
+
+      body.innerHTML = `
+        <div class="att-stats-row" style="margin-bottom:14px;">
+          <div class="att-stat-card"><div class="stat-label">Total Targets (${periodFilter || 'All Periods'})</div><div class="stat-value" style="font-size:26px;">${filteredGoals.length}</div><div class="stat-sub">Target Value: ${UI.inr(totalTargetSum)}</div></div>
+          <div class="att-stat-card"><div class="stat-label">On Track</div><div class="stat-value" style="color:#15803d;font-size:26px;">${onTrackPct}%</div><div class="stat-sub">${onTrackCount} targets (≥90%)</div></div>
+          <div class="att-stat-card"><div class="stat-label">At Risk</div><div class="stat-value" style="color:#d97706;font-size:26px;">${atRiskPct}%</div><div class="stat-sub">${atRiskCount} targets (70–89%)</div></div>
+          <div class="att-stat-card"><div class="stat-label">Deficit / Off Track</div><div class="stat-value" style="color:#dc2626;font-size:26px;">${offTrackPct}%</div><div class="stat-sub">${offTrackCount} targets (<70%)</div></div>
+        </div>
+
+        <!-- Period selector & Add target bar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label style="font-weight:600;font-size:13px;">Period:</label>
+            <select id="sc-period-select" style="padding:7px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:white;">
+              <option value="">All Periods</option>
+              ${periods.map(p => `<option value="${UI.esc(p)}" ${periodFilter === p ? 'selected' : ''}>${UI.esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;">
+            ${S1.user.role !== 'employee' ? '<button class="btn primary" type="button" data-act="add-target">+ Add Target / Scorecard</button>' : ''}
+          </div>
+        </div>
+
+        <!-- Growth and Deficits Chart -->
+        <article class="card" style="margin-bottom:16px;">
+          <h3 style="margin-top:0;font-size:15px;">📊 Growth and Deficits Chart (Target vs Achieved)</h3>
+          <p class="muted" style="font-size:12.5px;margin-bottom:14px;">Reporting person / manager can view target benchmarks, achieved progress, and growth/deficit indicators.</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            ${filteredGoals.map(g => {
+              const attainment = g.attainment || 0;
+              const isGrowth = g.achieved >= g.target;
+              const barColor = attainment >= 90 ? '#15803d' : (attainment >= 70 ? '#d97706' : '#dc2626');
+              const diffText = isGrowth
+                ? `<span style="color:#15803d;font-weight:700;">▲ +${g.growth || (g.achieved - g.target)} Growth</span>`
+                : `<span style="color:#dc2626;font-weight:700;">▼ -${g.deficit || (g.target - g.achieved)} Deficit</span>`;
+              return `
+                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                    <div>
+                      <strong>${UI.esc(g.title)}</strong> · <span class="muted">${UI.esc(g.kpi)}</span>
+                      <span style="font-size:12px;color:var(--text);margin-left:8px;">(${UI.esc(g.employeeName)})</span>
+                    </div>
+                    <div style="font-size:13px;">
+                      <strong>${g.achieved}</strong> / ${g.target} (${attainment}%) · ${diffText}
+                    </div>
+                  </div>
+                  <div style="height:12px;background:#e2e8f0;border-radius:6px;overflow:hidden;position:relative;">
+                    <div style="height:100%;width:${Math.min(100, attainment)}%;background:${barColor};border-radius:6px;transition:width 0.4s ease;"></div>
+                  </div>
+                  ${g.managerFeedback ? `<div style="font-size:12px;color:#475569;margin-top:6px;font-style:italic;">💬 Feedback from Reporting Person: "${UI.esc(g.managerFeedback)}"</div>` : ''}
+                </div>
+              `;
+            }).join('') || '<p class="muted">No targets configured for this period.</p>'}
+          </div>
+        </article>
+
+        <!-- Scorecard Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>KPI / Target Title</th>
+                <th>Period</th>
+                <th class="num">Target</th>
+                <th class="num">Achieved</th>
+                <th class="num">Attainment</th>
+                <th class="num">Custom Value (₹)</th>
+                <th>Growth / Deficit</th>
+                <th>Manager / Reporting Feedback</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredGoals.map(g => {
+                const attainment = g.attainment || 0;
+                const statusBadge = attainment >= 90 ? '<span class="badge green">On Track</span>' : (attainment >= 70 ? '<span class="badge yellow">At Risk</span>' : '<span class="badge red">Off Track</span>');
+                const diffBadge = g.achieved >= g.target
+                  ? `<span style="color:#15803d;font-weight:600;">+${g.growth || 0}</span>`
+                  : `<span style="color:#dc2626;font-weight:600;">-${g.deficit || 0}</span>`;
+                return `
+                  <tr>
+                    <td><strong>${UI.esc(g.employeeName)}</strong><br><span class="muted" style="font-size:11px;">${UI.esc(g.companyName)}</span></td>
+                    <td><strong>${UI.esc(g.title)}</strong><br><span class="muted" style="font-size:11px;">${UI.esc(g.kpi)}</span></td>
+                    <td>${UI.esc(g.period)}</td>
+                    <td class="num"><strong>${g.target}</strong></td>
+                    <td class="num"><strong>${g.achieved}</strong></td>
+                    <td class="num">${attainment}%</td>
+                    <td class="num"><strong>${UI.inr(g.customValue || 0)}</strong></td>
+                    <td>${diffBadge}</td>
+                    <td style="font-size:12px;">${g.managerFeedback ? UI.esc(g.managerFeedback) : '<span class="muted">—</span>'}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                      <button class="btn small" type="button" data-act="manager-input" data-id="${g.id}" data-achieved="${g.achieved}" data-target="${g.target}" data-feedback="${UI.esc(g.managerFeedback || '')}" data-custom="${g.customValue || 0}">Input / Feedback</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('') || '<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--muted)">No goals found.</td></tr>'}
+            </tbody>
+            <tfoot>
+              <tr style="background:#f8fafc;font-weight:700;">
+                <td colspan="3">TOTAL</td>
+                <td class="num">${totalTargetSum}</td>
+                <td class="num">${totalAchievedSum}</td>
+                <td class="num">${totalTargetSum ? Math.round((totalAchievedSum / totalTargetSum) * 100) : 0}%</td>
+                <td class="num">${UI.inr(totalCustomValueSum)}</td>
+                <td colspan="4"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+
+      const pSel = body.querySelector('#sc-period-select');
+      if (pSel) {
+        pSel.onchange = () => {
+          S1.memory.scorecardPeriod = pSel.value;
+          Pages.tasks();
+        };
+      }
+
+      UI.bind(body, {
+        'add-target': () => UI.openModal({
+          title: 'Add Target / KPI Scorecard',
+          html: `<div class="fields">
+            ${UI.field('employeeId', 'Employee', '', { select: personList.map(p => ({ value: p.id, label: `${p.fullName} · ${p.companyName}` })) })}
+            ${UI.field('title', 'Target / Goal Title', '', { required: true, placeholder: 'e.g. Sales Deliveries, Tickets Resolved' })}
+            ${UI.field('kpi', 'KPI Metric', '', { required: true, placeholder: 'e.g. Completed Orders, Code Commits' })}
+            ${UI.field('target', 'Target Value', 100, { type: 'number', required: true })}
+            ${UI.field('achieved', 'Achieved Value', 0, { type: 'number' })}
+            ${UI.field('customValue', 'Customized Value / Budget (₹)', 0, { type: 'number' })}
+            ${UI.field('weightage', 'Weightage %', 100, { type: 'number' })}
+            ${UI.field('period', 'Period / Month', 'May 2026', { select: ['May 2026', 'June 2026', 'July 2026', '2026-Q4', '2026-Q3', '2026-Q2', '2026-Q1'].map(p => ({ value: p, label: p })) })}
+            ${UI.field('managerFeedback', 'Reporting Person / Manager Feedback', '', { type: 'textarea', placeholder: 'Input remarks, guidance, performance feedback...' })}
+          </div>`,
+          submitLabel: 'Create Target',
+          onSubmit: async (data) => {
+            await UI.api('/api/goals', { method: 'POST', body: Object.fromEntries(data.entries()) });
+            UI.toast('Target created successfully!');
+            Pages.tasks();
+          }
+        }),
+        'manager-input': (node) => {
+          UI.openModal({
+            title: 'Reporting Person Input & Feedback',
+            html: `<div class="fields">
+              ${UI.field('target', 'Target Value', node.dataset.target, { type: 'number' })}
+              ${UI.field('achieved', 'Achieved Value', node.dataset.achieved, { type: 'number', required: true })}
+              ${UI.field('customValue', 'Customized Value (₹)', node.dataset.custom, { type: 'number' })}
+              ${UI.field('managerFeedback', 'Reporting Person Feedback / Remarks', node.dataset.feedback, { type: 'textarea', placeholder: 'Provide appraisal notes, progress feedback, or coaching advice...' })}
+            </div>`,
+            submitLabel: 'Save Input',
+            onSubmit: async (data) => {
+              await UI.api(`/api/goals/${node.dataset.id}`, { method: 'PUT', body: Object.fromEntries(data.entries()) });
+              UI.toast('Performance feedback saved!');
+              Pages.tasks();
+            }
+          });
+        }
+      });
+      return;
+    }
+
     if (tab === 'tasks') {
       const res = await load('/api/tasks');
       if (!res) return;
@@ -2561,61 +3154,44 @@ const Pages = {
       const res = await load('/api/reviews');
       if (!res) return;
       body.innerHTML = `<div class="page-actions" style="margin-bottom:12px"><button class="btn primary" type="button" data-act="add">${S1.user.role === 'employee' ? 'Request appraisal' : 'New appraisal'}</button></div>
-        ${res.data.map((review) => `<article class="card" style="margin-bottom:10px"><div class="card-head"><h3>${UI.esc(review.employeeName)} · ${UI.esc(review.period)}</h3>${UI.badge(review.status)}</div><p>Rating ${review.rating} / 5 · ${UI.esc(review.reviewer)}</p><p>${UI.esc(review.appraisal)}</p><p class="muted">${UI.esc(review.comments)}</p>${S1.user.role === 'client' && ['Pending company', 'Pending admin'].includes(review.status) ? `<button class="btn small" type="button" data-act="send" data-id="${review.id}">Finalise</button>` : ''}${S1.user.role === 'admin' && review.status === 'Pending admin' ? `<button class="btn small" type="button" data-act="final" data-id="${review.id}">Finalise</button> <button class="btn small danger" type="button" data-act="reject" data-id="${review.id}">Reject</button>` : ''}</article>`).join('') || '<p class="muted">No reviews yet.</p>'}`;
-      UI.bind(body, {
-        add: () => UI.openModal({
-          title: S1.user.role === 'employee' ? 'Request appraisal' : 'Performance review',
-          html: `<div class="fields">${S1.user.role === 'employee' ? '' : UI.field('employeeId', 'Employee', '', { select: personOptions })}${UI.field('period', 'Period', '2026-H2', { required: true })}${S1.user.role === 'employee' ? '' : UI.field('rating', 'Rating 1–5', 4, { type: 'number' })}${UI.field('appraisal', 'Appraisal', '', { type: 'textarea' })}${UI.field('comments', 'Comments', '', { type: 'textarea' })}</div>`,
-          onSubmit: async (data) => { await UI.api('/api/reviews', { method: 'POST', body: Object.fromEntries(data.entries()) }); UI.toast('Review saved'); S1.go(); }
-        }),
-        send: (node) => UI.openModal({
-          title: 'Company rating',
-          html: `${UI.field('rating', 'Rating 1–5', 4, { type: 'number' })}${UI.field('appraisal', 'Appraisal', '', { type: 'textarea' })}`,
-          onSubmit: async (data) => { await UI.api(`/api/reviews/${node.dataset.id}/status`, { method: 'PUT', body: { status: 'Final', rating: data.get('rating'), appraisal: data.get('appraisal') } }); UI.toast('Appraisal recorded'); S1.go(); }
-        }),
-        final: async (node) => { await UI.api(`/api/reviews/${node.dataset.id}/status`, { method: 'PUT', body: { status: 'Final' } }); UI.toast('Appraisal finalised'); S1.go(); },
-        reject: async (node) => { await UI.api(`/api/reviews/${node.dataset.id}/status`, { method: 'PUT', body: { status: 'Rejected' } }); UI.toast('Review rejected'); S1.go(); }
-      });
+        ${res.data.map((review) => `<article class="card" style="margin-bottom:10px"><h3>${UI.esc(review.employeeName)} · ${UI.esc(review.cycle)} · ${UI.badge(review.rating)}</h3><p>Self: ${UI.esc(review.selfSummary || '—')}<br>Manager: ${UI.esc(review.managerSummary || '—')}</p></article>`).join('') || '<p class="muted">No appraisals yet.</p>'}`;
+      UI.bind(body, { add: () => UI.openModal({
+        title: 'Appraisal review',
+        html: `<div class="fields">${UI.field('employeeId', 'Employee', '', { select: personOptions })}${UI.field('cycle', 'Cycle', '2026-Annual')}${UI.field('rating', 'Rating', 'Meets', { select: ['Needs', 'Meets', 'Exceeds'].map((item) => ({ value: item, label: item })) })}${UI.field('selfSummary', 'Self summary', '', { type: 'textarea' })}${UI.field('managerSummary', 'Manager summary', '', { type: 'textarea' })}</div>`,
+        onSubmit: async (data) => { await UI.api('/api/reviews', { method: 'POST', body: Object.fromEntries(data.entries()) }); UI.toast('Review saved'); S1.go(); }
+      }) });
     }
     if (tab === 'analytics') {
-      const res = await load('/api/performance');
+      const res = await load('/api/tasks');
       if (!res) return;
-      const data = res.data;
-      body.innerHTML = `${kpis([
-        { label: 'Open tasks', value: data.open, note: `${data.overdue} overdue` },
-        { label: 'Completed', value: data.done, note: 'Closed tasks' },
-        { label: 'Avg progress', value: `${data.avgProgress}%`, note: 'Open work' },
-        { label: 'KPI attainment', value: `${data.attainment}%`, note: `Rating ${data.avgRating || '—'} from ${data.reviews} reviews` }
-      ])}
-        <article class="card"><h3>Open work by priority</h3>${data.priorities.map((item) => `<div class="flag-row"><span>${UI.esc(item.name)}</span><strong>${item.count}</strong></div>`).join('')}</article>`;
+      const tasks = res.data;
+      const total = tasks.length || 1;
+      const done = tasks.filter((task) => task.status === 'Done').length;
+      const late = tasks.filter((task) => task.overdue).length;
+      body.innerHTML = `<div class="grid-3">
+        <article class="card"><h3>Completion rate</h3><p class="stat">${Math.round((done / total) * 100)}%</p><p class="muted">${done} of ${tasks.length} tasks marked done</p></article>
+        <article class="card"><h3>Overdue rate</h3><p class="stat">${Math.round((late / total) * 100)}%</p><p class="muted">${late} tasks passed deadline</p></article>
+        <article class="card"><h3>Active queue</h3><p class="stat">${tasks.filter((task) => task.status !== 'Done').length}</p><p class="muted">Open or in-progress</p></article>
+      </div>`;
     }
     if (tab === 'requests') {
-      const [tasks, goals, reviews] = await Promise.all([load('/api/tasks'), load('/api/goals'), load('/api/reviews')]);
-      if (!tasks || !goals || !reviews) return;
-      const waitingTasks = tasks.data.filter((task) => task.approvalStatus !== 'Approved' && task.approvalStatus !== 'Rejected');
-      const waitingGoals = goals.data.filter((goal) => goal.approvalStatus === 'Pending admin');
-      const waitingReviews = reviews.data.filter((review) => ['Pending company', 'Pending admin'].includes(review.status));
-      const act = (kind, id) => {
-        const allowed = kind === 'goal' ? S1.user.role === 'admin' : (S1.user.role === 'admin' || S1.user.role === 'client');
-        return allowed ? `<button class="btn small" type="button" data-act="yes" data-kind="${kind}" data-id="${id}">Approve</button> <button class="btn small danger" type="button" data-act="no" data-kind="${kind}" data-id="${id}">Reject</button>` : UI.badge('Waiting');
-      };
-      body.innerHTML = `<article class="card"><h3>Task requests</h3>${waitingTasks.map((task) => `<div class="flag-row"><span><strong>${UI.esc(task.title)}</strong><br><span class="muted">${UI.esc(task.employeeName)} · due ${UI.esc(task.dueDate)} · ${UI.esc(task.priority)}</span></span>${act('task', task.id)}</div>`).join('') || '<p class="muted">No task requests.</p>'}</article>
-        <article class="card" style="margin-top:12px"><h3>Goal requests</h3>${waitingGoals.map((goal) => `<div class="flag-row"><span><strong>${UI.esc(goal.title)}</strong><br><span class="muted">${UI.esc(goal.employeeName)} · ${UI.esc(goal.kpi)}</span></span>${act('goal', goal.id)}</div>`).join('') || '<p class="muted">No goal requests.</p>'}</article>
-        <article class="card" style="margin-top:12px"><h3>Appraisal requests</h3>${waitingReviews.map((review) => `<div class="flag-row"><span><strong>${UI.esc(review.employeeName)}</strong><br><span class="muted">${UI.esc(review.period)} · rating ${review.rating}</span></span>${act('review', review.id)}</div>`).join('') || '<p class="muted">No appraisals waiting.</p>'}</article>`;
+      const res = await load('/api/tasks');
+      if (!res) return;
+      const tasks = res.data.filter((task) => task.approvalStatus !== 'Approved');
+      const canDecide = S1.user.role === 'admin' || S1.user.role === 'client';
+      body.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Task</th><th>Person</th><th>Due</th><th>Status</th><th>Approval</th><th></th></tr></thead><tbody>
+        ${tasks.map((task) => `<tr><td><strong>${UI.esc(task.title)}</strong><br><span class="muted">${UI.esc(task.description)}</span></td><td>${UI.esc(task.employeeName)}</td><td>${UI.esc(task.dueDate)}</td><td>${UI.badge(task.status)}</td><td>${UI.badge(task.approvalStatus)}</td><td>${canDecide ? `<button class="btn small" type="button" data-act="approve" data-id="${task.id}">Approve</button> <button class="btn small ghost" type="button" data-act="reject" data-id="${task.id}">Reject</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No tasks waiting for approval.</td></tr>'}
+        </tbody></table></div>`;
       UI.bind(body, {
-        yes: async (node) => {
-          if (node.dataset.kind === 'task') await UI.api(`/api/tasks/${node.dataset.id}/approval`, { method: 'PUT', body: { status: 'Approved' } });
-          if (node.dataset.kind === 'goal') await UI.api(`/api/goals/${node.dataset.id}`, { method: 'PUT', body: { status: 'Approved' } });
-          if (node.dataset.kind === 'review') await UI.api(`/api/reviews/${node.dataset.id}/status`, { method: 'PUT', body: { status: 'Final' } });
-          UI.toast('Approved');
-          S1.go();
+        approve: async (node) => {
+          await UI.api(`/api/tasks/${node.dataset.id}/approval`, { method: 'PUT', body: { approvalStatus: 'Approved' } });
+          UI.toast('Task approved');
+          Pages.tasks();
         },
-        no: async (node) => {
-          if (node.dataset.kind === 'task') await UI.api(`/api/tasks/${node.dataset.id}/approval`, { method: 'PUT', body: { status: 'Rejected' } });
-          if (node.dataset.kind === 'goal') await UI.api(`/api/goals/${node.dataset.id}`, { method: 'PUT', body: { status: 'Rejected' } });
-          if (node.dataset.kind === 'review') await UI.api(`/api/reviews/${node.dataset.id}/status`, { method: 'PUT', body: { status: 'Rejected' } });
-          UI.toast('Rejected');
-          S1.go();
+        reject: async (node) => {
+          await UI.api(`/api/tasks/${node.dataset.id}/approval`, { method: 'PUT', body: { approvalStatus: 'Rejected' } });
+          UI.toast('Task rejected');
+          Pages.tasks();
         }
       });
     }

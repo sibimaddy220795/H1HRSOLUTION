@@ -362,6 +362,10 @@ app.post('/api/payroll/requests', auth, wrap(async (req, res) => res.status(201)
 app.put('/api/payroll/requests/:id/status', auth, wrap(async (req, res) => res.json({ success: true, data: db.setPayrollRequest(req.user, req.params.id, req.body) })));
 
 app.get('/api/template-tokens', auth, wrap(async (req, res) => res.json({ success: true, data: db.templateTokens() })));
+app.get('/api/data-entry', auth, wrap(async (req, res) => res.json({ success: true, data: db.listDataEntries(req.user, req.query) })));
+app.post('/api/data-entry', auth, wrap(async (req, res) => res.status(201).json({ success: true, data: db.saveDataEntry(req.user, req.body) })));
+app.delete('/api/data-entry/:id', auth, wrap(async (req, res) => res.json({ success: true, data: db.deleteDataEntry(req.user, req.params.id) })));
+app.post('/api/data-entry/generate-task', auth, wrap(async (req, res) => res.json({ success: true, data: db.generateTaskFromDataEntry(req.user, req.body) })));
 app.get('/api/custom-fields', auth, wrap(async (req, res) => res.json({ success: true, data: db.listCustomFields(req.user) })));
 app.post('/api/custom-fields', auth, wrap(async (req, res) => res.status(201).json({ success: true, data: db.saveCustomField(req.user, req.body) })));
 app.get('/api/custom-forms', auth, wrap(async (req, res) => res.json({ success: true, data: db.listCustomForms(req.user) })));
